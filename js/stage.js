@@ -73,6 +73,7 @@ export async function loadSheets(scene, theme, px) {
     const s = loaded[i], c = cellOf(theme, n);
     s.cell = c;
     const add = (name, x, y, w, h) => { if (!s.tex.has(name)) s.tex.add(name, 0, x * s.k, y * s.k, w * s.k, h * s.k); };
+    if (n === 'blast') { add('blast', 0, 0, 3 * c, c); out[n] = s; return; }
     for (const [name, idx] of Object.entries(theme.frames[n])) {
       const list = Array.isArray(idx) ? idx : [idx];
       list.forEach((i, j) => {
@@ -96,7 +97,7 @@ class PlayScene extends Phaser.Scene {
   // data: { world, theme, view: {w, h, orientation}, readInputs(), onPhase(phase), stageName, stageIndex }
   init(data) {
     Object.assign(this, { world: data.world, theme: data.theme, view: data.view, readInputs: data.readInputs, onPhase: data.onPhase || (() => {}), stageName: data.stageName, stageIndex: data.stageIndex ?? 0 });
-    this.ready = false; this.acc = 0; this.t = 0; this.gridDirty = true; this.waterPhase = 0; this.tickSoundT = 0;
+    this.ready = false; this.acc = 0; this.t = 0; this.gridDirty = true; this.waterPhase = 0; this.groundPhase = -1; this.groundTiles = []; this.groundFrames = null; this.tickSoundT = 0;
     this.unitSprites = new Map(); this.shotSprites = new Map(); this.itemSprites = new Map(); this.texts = [];
     this.lastPhase = 'play'; this.curtainT = 0; this.resultShown = false;
     this.beams = []; this.fading = []; this.tally = null; this.loadToken = (this.loadToken || 0) + 1;
@@ -136,10 +137,19 @@ class PlayScene extends Phaser.Scene {
     // ground: dark field with a faint grid
     const g = this.add.graphics();
     g.fillStyle(hex(th.palette.bg), 1).fillRect(0, 0, grid.width, grid.height);
-    g.lineStyle(1, 0xffffff, 0.035);
-    for (let x = 0; x <= grid.width; x += TILE) g.lineBetween(x, 0, x, grid.height);
-    for (let y = 0; y <= grid.height; y += TILE) g.lineBetween(0, y, grid.width, y);
-    this.mapLayer.add(g);
+    this.mapLayer.add(g);   // first, so a textured floor (below) is drawn over it, not under it
+    if (th.ground && sh.tiles.tex.has('ground')) {
+      // the floor is a texture (the sea): one ground tile per map tile
+      this.groundTiles = []; this.groundFrames = sh.tiles.tex.has('ground1') ? ['ground', 'ground1'] : null;
+      for (let ty = 0; ty < grid.rows / 2; ty++) for (let tx = 0; tx < grid.cols / 2; tx++) {
+        const im = this.add.image(tx * TILE, ty * TILE, sh.tiles.key, 'ground').setOrigin(0).setScale(1 / sh.tiles.k);
+        this.mapLayer.add(im); this.groundTiles.push(im);
+      }
+    } else {
+      g.lineStyle(1, 0xffffff, 0.035);
+      for (let x = 0; x <= grid.width; x += TILE) g.lineBetween(x, 0, x, grid.height);
+      for (let y = 0; y <= grid.height; y += TILE) g.lineBetween(0, y, grid.width, y);
+    }
     // half-cell tiles (floor layer: water/ice; wall layer: brick/steel; canopy: bush above units)
     this.tiles = [];
     for (let cy = 0; cy < grid.rows; cy++) for (let cx = 0; cx < grid.cols; cx++) {
@@ -302,6 +312,12 @@ class PlayScene extends Phaser.Scene {
     }
     const wp = Math.floor(this.t * 2) % 2;
     if (wp !== this.waterPhase) { this.waterPhase = wp; this.gridDirty = true; }
+    if (this.groundFrames && this.groundPhase !== wp) {
+      // a two-frame floor (the sea) ripples at the water cadence; neighbouring tiles alternate so the crests don't march in step
+      this.groundPhase = wp;
+      const cols = Math.floor(this.world.grid.cols / 2);
+      this.groundTiles.forEach((im, i) => im.setFrame(this.groundFrames[(wp + (i % cols) + Math.floor(i / cols)) % 2]));
+    }
     if (this.gridDirty) this.refreshTiles();
     this.syncAll(dt);
     if (this.world.phase !== this.lastPhase) { this.lastPhase = this.world.phase; this.onPhaseChange(); }
@@ -427,7 +443,8 @@ class PlayScene extends Phaser.Scene {
         s.setPosition(x, y - hgt).setScale((1 + hgt / 60) / sh.shot.k).setAngle(this.t * 300).setFrame(Math.floor(this.t * 8) % 2 ? 's1' : 's0');
         this.shadowGfx.fillStyle(0x000000, 0.35).fillEllipse(x, y, 10, 6);
       } else {
-        s.setPosition(p.x, p.y).setFrame(Math.floor(this.t * 20) % 2 ? 's1' : 's0');
+        const byRole = th.shotByRole?.[p.owner?.role];
+        s.setPosition(p.x, p.y).setFrame(byRole || (Math.floor(this.t * 20) % 2 ? 's1' : 's0'));
         s.setAngle(p.kind === 'homing' ? p.angle * 180 / Math.PI + 90 : ANGLE[p.dir]);
         if (Math.random() < 0.6) this.fx.trail.explode(1, p.x, p.y);
       }
@@ -488,6 +505,13 @@ class PlayScene extends Phaser.Scene {
     const t = this.text(x + this.mapX, y + this.mapY, str, size, color, { stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(30);
     this.tweens.add({ targets: t, y: t.y - 26, alpha: { from: 1, to: 0 }, duration: 700, ease: 'Quad.easeOut', onComplete: () => { t.destroy(); this.texts = this.texts.filter(x => x !== t); } });
   }
+  splash(x, y) {
+    const img = this.add.image(x, y, this.sheets.fx.key, 'splash0').setScale(0.5 / this.sheets.fx.k);
+    this.fxLayer.add(img);
+    this.tweens.add({ targets: img, scale: 1 / this.sheets.fx.k, alpha: 0, duration: 450, ease: 'Quad.easeOut', onComplete: () => img.destroy() });
+    this.time.delayedCall(120, () => { if (img.active) img.setFrame('splash1'); });
+    this.sfx('land', { volume: 0.35, rate: 1.4 });
+  }
   recoil(unit) {
     const s = this.unitSprites.get(unit);
     if (!s) return;
@@ -508,6 +532,24 @@ class PlayScene extends Phaser.Scene {
           else this.sfx(th.sfx.fire, { volume: u.player !== undefined ? 0.5 : 0.3, rate: rnd(0.95, 1.08) });
           break;
         }
+        case 'blast': {
+          this.gridDirty = true;
+          if (this.sheets.blast) {
+            const img = this.add.image(e.x, e.y, this.sheets.blast.key, 'blast').setScale(0.6 / this.sheets.blast.k).setAngle(e.dir === 'left' || e.dir === 'right' ? 90 : 0).setBlendMode(Phaser.BlendModes.ADD);
+            this.fxLayer.add(img);
+            this.tweens.add({ targets: img, scale: 1.1 / this.sheets.blast.k, alpha: 0, duration: 380, ease: 'Cubic.easeOut', onComplete: () => img.destroy() });
+          }
+          this.fx.spark.explode(18, e.x, e.y); this.fx.smoke.explode(5, e.x, e.y);
+          if (e.cells.length) this.fx.chips.explode(Math.min(14, 4 + e.cells.length * 2), e.x, e.y);
+          cam.shake(130, 0.006);
+          this.sfx(th.sfx.explode, { volume: 0.55, rate: rnd(0.9, 1.1) });
+          break;
+        }
+        case 'expire': {
+          // a cannonball lost at sea: a splash
+          if (e.shot?.kind === 'straight' && this.sheets.fx.tex.has('splash0')) this.splash(e.shot.x, e.shot.y);
+          break;
+        }
         case 'hitWall': case 'land': case 'crush': {
           this.gridDirty = true;
           const n = e.cells.length;
@@ -524,6 +566,7 @@ class PlayScene extends Phaser.Scene {
         case 'guard': this.popText('제거', e.unit.x, e.unit.y - 22, '#bbb', 12); break;
         case 'explode': {
           const big = e.big;
+          if (this.sheets.fx.tex.has('boom')) { const img = this.add.image(e.x, e.y, this.sheets.fx.key, 'boom').setScale((big ? 0.9 : 0.6) / this.sheets.fx.k); this.fxLayer.add(img); this.tweens.add({ targets: img, scale: (big ? 1.6 : 1.1) / this.sheets.fx.k, alpha: 0, duration: 420, ease: 'Cubic.easeOut', onComplete: () => img.destroy() }); }
           this.fx.spark.explode(big ? 40 : 22, e.x, e.y);
           this.fx.smoke.explode(big ? 14 : 6, e.x, e.y);
           this.flashStar(e.x, e.y, big ? 2.2 : 1.3, ex[0]);

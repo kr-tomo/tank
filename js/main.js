@@ -15,7 +15,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const stageEl = $('#stage'), controls = $('#controls'), pauseBtn = $('#pauseBtn'), exitBtn = $('#exitBtn'), editorBar = $('#editorBar');
 const DPAD_HTML = '<i class="arm u">▲</i><i class="arm d">▼</i><i class="arm l">◀</i><i class="arm r">▶</i><i class="hub"></i>';
-const THEME_IDS = ['classic', 'ancient', 'space', 'halloween'];
+const THEME_IDS = ['classic', 'ancient', 'space', 'halloween', 'dragon', 'naval'];
 const MODE_LABEL = { '1p': '1인 플레이', coop: '2인 협동', versus: '2인 대전', editor: '맵 편집' };
 const TOOL_NAMES = { brick: '벽돌', steel: '강철', water: '물', bush: '수풀', ice: '얼음', erase: '지우개', start: '1P/2P 시작 위치 (번갈아)', spawn: '적 등장 위치 (가장 오래된 곳 이동)', base: '본부 위치 (대전: 1P 본부, 2P 본부 순)' };
 const SCREENS = {

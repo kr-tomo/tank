@@ -8,7 +8,8 @@ export const STAR_DEFAULT = {
   straight: { 1: { speed: 1.5 }, 2: { cooldownMul: 0.5 }, 3: { steel: true, depth: 2 } },
   homing:   { 1: { speed: 1.5 }, 2: { shots: 2 }, 3: { steel: true, depth: 2 } },
   arc:      { 1: { cooldownMul: 0.6 }, 2: { rangeBonus: 2, splash: 3 }, 3: { steel: true } },
-  beam:     { 1: { overheat: 0.3 }, 2: { burst: 2 }, 3: { steel: true, pierce: true } }
+  beam:     { 1: { overheat: 0.3 }, 2: { burst: 2 }, 3: { steel: true, pierce: true } },
+  blast:    { 1: { speed: 1.5 }, 2: { cooldownMul: 0.5 }, 3: { steel: true } }
 };
 const RANGE = { arc: 8 };   // half cells
 // Will-o'-wisp: weaves along its lane, flies straight for `straight` tiles, then homes on the nearest hostile
@@ -17,6 +18,8 @@ export const WISP = { amp: 5, period: 32, straight: 2, cone: 45, turn: 150, rang
 // Laser: a bolt that crosses 4 tiles in 0.5 s, cancels against other lasers, and reflects off hull plating
 // (steel outside the fortress) up to `bounces` times, each reflection giving `legAfter` tiles of reach.
 export const BEAM = { speed: 768, range: 4, legAfter: 3, bounces: 2, width: 10 };
+// Dragon theme: a short shell that bursts on impact or at its range into a strip 3 tiles wide, 1 tile deep
+export const BLAST = { range: 3, across: 3, deep: 1 };
 const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const CW = { up: 'right', right: 'down', down: 'left', left: 'up' };
 const CCW = { up: 'left', left: 'down', down: 'right', right: 'up' };
@@ -70,7 +73,7 @@ function canFire(unit, rules, world, fx) {
     if ((unit.heatUntil || 0) > now + EPS) return false;
     return true;
   }
-  if (rules.kind === 'straight') return true;   // shells fire at a fixed interval (the cooldown), however many are flying
+  if (rules.kind === 'straight' || rules.kind === 'blast') return true;   // shells fire at a fixed interval (the cooldown), however many are flying
   const max = fx.shots || 1;
   const inFlight = world.shots.filter(s => s.owner === unit && s.alive).length;
   return inFlight < max;
@@ -88,6 +91,7 @@ export function fire(unit, rules, world) {
   if (cooldown) unit.cooldownUntil = world.time + cooldown;
   const fast = unit.role === 'power' || fx.speed;
   p.speed = (fast ? BULLET.fast : BULLET.normal) * (rules.speed || 1);
+  if (rules.kind === 'straight' || rules.kind === 'blast') { p.travelled = 0; p.range = rules.range ? rules.range * UNIT : (rules.kind === 'blast' ? BLAST.range * UNIT : Infinity); }
   const target = u => hostile(unit, u);
   if (rules.kind === 'arc') {
     const range = (rules.range || RANGE.arc) + (fx.rangeBonus || 0);
@@ -172,9 +176,10 @@ function stepStraight(p, dt, world) {
   // sub-step so a fast shot can't skip a half cell
   const n = Math.max(1, Math.ceil(d / (U / 2)));
   for (let i = 0; i < n; i++) {
-    p.x += dx * d / n; p.y += dy * d / n;
+    p.x += dx * d / n; p.y += dy * d / n; p.travelled += d / n;
     const ev = hitSomething(p, world);
-    if (ev) return ev;
+    if (ev) return p.kind === 'blast' ? burst(p, world, ev) : ev;
+    if (p.travelled >= p.range) { p.alive = false; return p.kind === 'blast' ? burst(p, world, [{ type: 'expire', shot: p }]) : [{ type: 'expire', shot: p }]; }
   }
   if (p.x < -U || p.y < -U || p.x > world.grid.width + U || p.y > world.grid.height + U) { p.alive = false; return [{ type: 'expire', shot: p }]; }
   return [];
@@ -313,12 +318,37 @@ function stepBeam(p, dt, world) {
 }
 
 
+// The burst of a blast shell at its current position: a strip BLAST.across tiles wide across the heading
+// and BLAST.deep tiles deep along it. Bricks in it break (steel with star 3), units and bases in it are hit.
+function burst(p, world, first) {
+  const { grid, units } = world, [dx, dy] = DIRS[p.dir];
+  const w = dx ? BLAST.deep * UNIT : BLAST.across * UNIT, h = dy ? BLAST.deep * UNIT : BLAST.across * UNIT;
+  // centre the strip on the lattice so it covers whole half cells
+  const cx = Math.round(p.x / U) * U, cy = Math.round(p.y / U) * U;
+  const rect = { x: cx, y: cy, w: w - 1, h: h - 1 };
+  const cells = [];
+  for (const [ccx, ccy] of cellsAt(cx, cy, w - 1, h - 1)) {
+    const v = grid.cellAt(ccx, ccy);
+    if (v === 'brick' || (v === 'steel' && p.steel)) cells.push([ccx, ccy]);
+  }
+  p.alive = false;
+  const ev = [{ type: 'blast', x: cx, y: cy, dir: p.dir, cells, steel: p.steel, shot: p }];
+  // the thing the shell itself hit counts once; everything else in the strip is added
+  const hitUnit = first.find(e => e.type === 'hitUnit' || e.type === 'hitFriend')?.unit;
+  for (const u of units) if (u !== p.owner && !u.dead && !(u.spawnT > 0) && !u.phased && (u.team !== p.team || u.player !== undefined) && (u === hitUnit || overlaps(rect, u))) ev.push({ type: u.team === p.team ? 'hitFriend' : 'hitUnit', unit: u, x: u.x, y: u.y, shot: p });
+  grid.bases.forEach((b, i) => { if ((world.bases?.[i]?.alive ?? true) && overlaps(rect, baseRect(b))) ev.push({ type: 'hitBase', base: i, x: cx, y: cy, shot: p }); });
+  if (first.some(e => e.type === 'hitBase')) { const e = first.find(e => e.type === 'hitBase'); if (!ev.some(x => x.type === 'hitBase' && x.base === e.base)) ev.push(e); }
+  if (first.some(e => e.type === 'cancel')) ev.push(first.find(e => e.type === 'cancel'));
+  return ev;
+}
+
 export function stepProjectile(p, dt, world) {
   if (!p.alive) return [];
   switch (p.kind) {
     case 'arc': return stepArc(p, dt, world);
     case 'beam': return stepBeam(p, dt, world);
     case 'homing': return stepHoming(p, dt, world);
+    case 'blast': return stepStraight(p, dt, world);
     default: return stepStraight(p, dt, world);
   }
 }

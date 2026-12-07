@@ -1,0 +1,147 @@
+{
+  "id": "dragon",
+  "name": "드래곤 사냥",
+  "desc": "짧은 사거리, 폭발하는 포탄",
+  "palette": {
+    "bg": "#19181a",
+    "hud": "#4a2a22",
+    "accent": "#ff8a2a",
+    "p1": "#c8402a",
+    "p2": "#c99a4a",
+    "text": "#f6e9dc",
+    "enemy": "#b84a3a",
+    "brick": "#5a4a46",
+    "explosion": [
+      "#fff2c0",
+      "#ffb347",
+      "#ff5a1f",
+      "#4a1a10"
+    ]
+  },
+  "labels": {
+    "enemy": "드래곤",
+    "base": "요새",
+    "stage": "사냥",
+    "unit": "대포",
+    "title": "DRAGONFALL",
+    "tagline": "드래곤 사냥 · 폭발탄",
+    "rule": "폭발탄"
+  },
+  "rules": {
+    "kind": "blast",
+    "speed": 0.9,
+    "cooldown": 0.5,
+    "cancel": true,
+    "range": 3
+  },
+  "traits": {
+    "ice": "slide"
+  },
+  "sfx": {
+    "fire": "fire_classic",
+    "explode": "explode",
+    "explodeBig": "explodeBig"
+  },
+  "cell": 32,
+  "shotCell": 16,
+  "rotate": true,
+  "sheets": {
+    "tiles": "sheets/tiles.png",
+    "units": "sheets/units.png",
+    "shot": "sheets/shot.png",
+    "items": "sheets/items.png",
+    "base": "sheets/base.svg",
+    "fx": "sheets/fx.png",
+    "blast": "sheets/blast.png"
+  },
+  "cells": {
+    "tiles": 32,
+    "units": 48,
+    "shot": 16,
+    "items": 32,
+    "base": 32,
+    "fx": 32,
+    "blast": 32
+  },
+  "scales": {
+    "tiles": 4,
+    "units": 4,
+    "shot": 4,
+    "items": 4,
+    "fx": 4,
+    "blast": 4
+  },
+  "frames": {
+    "tiles": {
+      "brick": 0,
+      "steel": 1,
+      "water0": 2,
+      "water1": 3,
+      "bush": 4,
+      "ice": 5
+    },
+    "units": {
+      "p1": [
+        0,
+        1
+      ],
+      "p2": [
+        2,
+        3
+      ],
+      "basic": [
+        4,
+        5
+      ],
+      "fast": [
+        6,
+        7
+      ],
+      "power": [
+        8,
+        9
+      ],
+      "armor": [
+        10,
+        11
+      ]
+    },
+    "shot": {
+      "s0": 0,
+      "s1": 1,
+      "s2": 2
+    },
+    "items": {
+      "grenade": 0,
+      "helmet": 1,
+      "clock": 2,
+      "shovel": 3,
+      "star": 4,
+      "tank": 5
+    },
+    "base": {
+      "alive": 0,
+      "dead": 1
+    },
+    "fx": {
+      "spawn0": 0,
+      "spawn1": 1,
+      "spawn2": 2,
+      "spawn3": 3,
+      "shield0": 4,
+      "shield1": 5,
+      "flag": 6
+    },
+    "blast": {
+      "blast": 0
+    }
+  },
+  "shotByRole": {
+    "p1": "s0",
+    "p2": "s1",
+    "basic": "s2",
+    "fast": "s2",
+    "power": "s2",
+    "armor": "s2"
+  }
+}

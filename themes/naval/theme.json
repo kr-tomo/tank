@@ -1,0 +1,138 @@
+{
+  "id": "naval",
+  "name": "명량해전",
+  "desc": "바다 위 대포전, 사거리 6",
+  "palette": {
+    "bg": "#102236",
+    "hud": "#2a3a4a",
+    "accent": "#e8c060",
+    "p1": "#3a6ea8",
+    "p2": "#c89a4a",
+    "text": "#f2ecdc",
+    "enemy": "#a86a3a",
+    "brick": "#8a8a7a",
+    "explosion": [
+      "#fff4d0",
+      "#ffb347",
+      "#ff6a2a",
+      "#3a2a20"
+    ]
+  },
+  "labels": {
+    "enemy": "왜선",
+    "base": "수군 진영",
+    "stage": "해전",
+    "unit": "전선",
+    "title": "MYEONGNYANG",
+    "tagline": "명량해전 · 함포",
+    "rule": "함포"
+  },
+  "rules": {
+    "kind": "straight",
+    "speed": 0.9,
+    "cooldown": 0.5,
+    "cancel": true,
+    "range": 6
+  },
+  "traits": {
+    "ice": "inertia"
+  },
+  "sfx": {
+    "fire": "fire_classic",
+    "explode": "explode",
+    "explodeBig": "explodeBig"
+  },
+  "cell": 32,
+  "shotCell": 16,
+  "rotate": true,
+  "sheets": {
+    "tiles": "sheets/tiles.png",
+    "units": "sheets/units.png",
+    "shot": "sheets/shot.png",
+    "items": "sheets/items.png",
+    "base": "sheets/base.svg",
+    "fx": "sheets/fx.png"
+  },
+  "cells": {
+    "tiles": 32,
+    "units": 48,
+    "shot": 16,
+    "items": 32,
+    "base": 32,
+    "fx": 32
+  },
+  "scales": {
+    "tiles": 4,
+    "units": 4,
+    "shot": 4,
+    "items": 4,
+    "fx": 4
+  },
+  "frames": {
+    "tiles": {
+      "brick": 0,
+      "steel": 1,
+      "water0": 2,
+      "water1": 3,
+      "bush": 4,
+      "ice": 5,
+      "ground": 6,
+      "ground1": 7
+    },
+    "units": {
+      "p1": [
+        0,
+        1
+      ],
+      "p2": [
+        2,
+        3
+      ],
+      "basic": [
+        4,
+        5
+      ],
+      "fast": [
+        6,
+        7
+      ],
+      "power": [
+        8,
+        9
+      ],
+      "armor": [
+        10,
+        11
+      ]
+    },
+    "shot": {
+      "s0": 0,
+      "s1": 1
+    },
+    "items": {
+      "grenade": 0,
+      "helmet": 1,
+      "clock": 2,
+      "shovel": 3,
+      "star": 4,
+      "tank": 5
+    },
+    "base": {
+      "alive": 0,
+      "dead": 1
+    },
+    "fx": {
+      "spawn0": 0,
+      "spawn1": 1,
+      "spawn2": 2,
+      "spawn3": 3,
+      "shield0": 4,
+      "shield1": 5,
+      "flag": 6,
+      "boom": 7,
+      "splash0": 8,
+      "splash1": 9
+    }
+  },
+  "ground": true
+}

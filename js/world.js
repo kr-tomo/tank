@@ -193,9 +193,9 @@ export class World {
   applyShotEvents(evs) {
     for (const ev of evs) {
       switch (ev.type) {
-        case 'hitWall': case 'land':
+        case 'hitWall': case 'land': case 'blast':
           for (const [cx, cy] of ev.cells) this.grid.set(cx, cy, null);
-          this.emit(ev.type === 'land' ? 'land' : 'hitWall', ev);
+          this.emit(ev.type === 'hitWall' ? 'hitWall' : ev.type, ev);
           break;
         case 'hitUnit': case 'hitFriend': this.damage(ev.unit, ev.shot, ev); break;
         case 'hitBase': if (!ev.shot?.owner?.enemy || this.mode !== 'versus') this.destroyBase(ev.base); break;   // neutral enemies can't hurt bases
