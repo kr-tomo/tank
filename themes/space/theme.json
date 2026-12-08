@@ -119,7 +119,9 @@
     },
     "base": {
       "alive": 0,
-      "dead": 1
+      "dead": 1,
+      "alive2": 2,
+      "dead2": 3
     },
     "fx": {
       "spawn0": 0,

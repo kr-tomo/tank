@@ -29,7 +29,7 @@
   },
   "rules": {
     "kind": "straight",
-    "speed": 0.9,
+    "speed": 0.72,
     "cooldown": 0.5,
     "cancel": true,
     "range": 6
@@ -119,7 +119,9 @@
     },
     "base": {
       "alive": 0,
-      "dead": 1
+      "dead": 1,
+      "alive2": 2,
+      "dead2": 3
     },
     "fx": {
       "spawn0": 0,

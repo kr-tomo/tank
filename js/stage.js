@@ -131,6 +131,12 @@ class PlayScene extends Phaser.Scene {
     return t;
   }
 
+  // the 2P base (versus, index 1) uses the sheet's alive2/dead2 frames when it has them, so the two sides tell apart
+  baseFrame(i, alive) {
+    const p2 = i === 1 && this.world.mode === 'versus' && this.sheets.base.tex.has('alive2');
+    return (alive ? 'alive' : 'dead') + (p2 ? '2' : '');
+  }
+
   build() {
     const { grid } = this.world, sh = this.sheets, th = this.theme;
     this.mapLayer = this.add.container(this.mapX, this.mapY).setDepth(1);
@@ -158,7 +164,7 @@ class PlayScene extends Phaser.Scene {
       this.tiles.push(img);
     }
     // bases
-    this.baseSprites = grid.bases.map(b => { const s = this.add.image(b.cx * U + U, b.cy * U + U, sh.base.key, 'alive').setScale(1 / sh.base.k); this.mapLayer.add(s); return s; });
+    this.baseSprites = grid.bases.map((b, i) => { const s = this.add.image(b.cx * U + U, b.cy * U + U, sh.base.key, this.baseFrame(i, true)).setScale(1 / sh.base.k); this.mapLayer.add(s); return s; });
     this.unitLayer = this.add.container(this.mapX, this.mapY).setDepth(5);
     this.shotLayer = this.add.container(this.mapX, this.mapY).setDepth(6);
     this.canopy = this.add.container(this.mapX, this.mapY).setDepth(8);
@@ -467,7 +473,7 @@ class PlayScene extends Phaser.Scene {
     for (const [it, s] of this.itemSprites) if (!seenItems.has(it)) { s.destroy(); this.itemSprites.delete(it); }
 
     // bases
-    w.bases.forEach((b, i) => this.baseSprites[i].setFrame(b.alive ? 'alive' : 'dead'));
+    w.bases.forEach((b, i) => this.baseSprites[i].setFrame(this.baseFrame(i, b.alive)));
     // frozen: tick sound in the last 3 seconds
     if (w.frozenT > 0 && w.frozenT < 3) { this.tickSoundT -= dt; if (this.tickSoundT <= 0) { this.tickSoundT = 0.5; this.sfx('tick', { volume: 0.4 }); } }
     this.updateHud();
@@ -535,14 +541,15 @@ class PlayScene extends Phaser.Scene {
         case 'blast': {
           this.gridDirty = true;
           if (this.sheets.blast) {
-            const img = this.add.image(e.x, e.y, this.sheets.blast.key, 'blast').setScale(0.6 / this.sheets.blast.k).setAngle(e.dir === 'left' || e.dir === 'right' ? 90 : 0).setBlendMode(Phaser.BlendModes.ADD);
+            // the burst sprite at half size: a unit's death on top of it stays the same explosion as in every other theme
+            const img = this.add.image(e.x, e.y, this.sheets.blast.key, 'blast').setScale(0.3 / this.sheets.blast.k).setAngle(e.dir === 'left' || e.dir === 'right' ? 90 : 0).setBlendMode(Phaser.BlendModes.ADD);
             this.fxLayer.add(img);
-            this.tweens.add({ targets: img, scale: 1.1 / this.sheets.blast.k, alpha: 0, duration: 380, ease: 'Cubic.easeOut', onComplete: () => img.destroy() });
+            this.tweens.add({ targets: img, scale: 0.55 / this.sheets.blast.k, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => img.destroy() });
           }
-          this.fx.spark.explode(18, e.x, e.y); this.fx.smoke.explode(5, e.x, e.y);
-          if (e.cells.length) this.fx.chips.explode(Math.min(14, 4 + e.cells.length * 2), e.x, e.y);
-          cam.shake(130, 0.006);
-          this.sfx(th.sfx.explode, { volume: 0.55, rate: rnd(0.9, 1.1) });
+          this.fx.spark.explode(9, e.x, e.y); this.fx.smoke.explode(3, e.x, e.y);
+          if (e.cells.length) this.fx.chips.explode(Math.min(8, 2 + e.cells.length), e.x, e.y);
+          cam.shake(80, 0.003);
+          this.sfx(th.sfx.explode, { volume: 0.4, rate: rnd(0.9, 1.1) });
           break;
         }
         case 'expire': {
